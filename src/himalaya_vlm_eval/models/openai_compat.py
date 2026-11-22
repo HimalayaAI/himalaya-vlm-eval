@@ -86,6 +86,10 @@ class OpenAICompatModel(Model):
         # "Text Recognition:") and may ignore or mis-handle a long generic one. `prompt`
         # replaces the benchmark's instruction text for this model. Use it on transcription
         # benchmarks only: it drops the question of a vqa sample.
+        if prompt is not None and not isinstance(prompt, str):
+            # `--model-arg` values are YAML: `prompt=OCR:` parses as a mapping. Quote it.
+            raise ValueError(f"prompt must be a string, got {prompt!r}; quote it: "
+                             "--model-arg \"prompt='OCR:'\"")
         self.prompt = prompt
         self._client: Any = None
         self._lock = threading.Lock()

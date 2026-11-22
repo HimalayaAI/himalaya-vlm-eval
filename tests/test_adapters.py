@@ -44,6 +44,9 @@ def test_prompt_override_replaces_the_instruction(mock_openai, monkeypatch):
     assert m.describe()["prompt"] == "OCR:"
     # without an override the description is unchanged, so existing runs keep their hash
     assert "prompt" not in plain.describe()
+    # `--model-arg prompt=OCR:` arrives YAML-parsed as a mapping: refuse it
+    with pytest.raises(ValueError, match="quote it"):
+        _model(mock_openai, prompt={"OCR": None})
 
 
 def test_missing_key_is_fatal(mock_openai):
