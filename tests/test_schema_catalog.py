@@ -72,7 +72,9 @@ def test_builtin_catalog_loads_and_is_consistent():
 
 def test_the_comparison_set_is_open_models_in_our_size_class(monkeypatch):
     """Picked 2026-10-13: the models we are ranked against are open models of 1–5B total
-    parameters, each with a measured size, because the chart's x-axis is size."""
+    parameters, each with a measured size, because the chart's x-axis is size. Floor lowered
+    to 0.5B on 2026-11-22: a sub-1B Nepali OCR reader (HimalayaGPT-0.5B decoder, ~0.7B
+    total) is in development, and PaddleOCR-VL (0.96B) is its like-for-like comparison."""
     ours = {"glm-ocr-nepali", "himalaya-gemma-4-bf16", "himalaya-gemma-4-q8",
             "himalaya-gemma-4-q4", "himalaya-bf16-scalabs"}
     models = catalog.models()
@@ -83,7 +85,7 @@ def test_the_comparison_set_is_open_models_in_our_size_class(monkeypatch):
     assert vlms
     for e in vlms:
         assert e.info.open_weights is True, e.info.id
-        assert e.info.params_b is not None and 1 <= e.info.params_b <= 5.5, e.info.id
+        assert e.info.params_b is not None and 0.5 <= e.info.params_b <= 5.5, e.info.id
     assert models["gemma-4-e2b-it"].info.params_b == models["himalaya-gemma-4-bf16"].info.params_b
     # a self-hosted entry is pointed at its server by the environment
     monkeypatch.setenv("VLLM_BASE_URL", "http://gpu-box:8000/v1")

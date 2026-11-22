@@ -3,7 +3,8 @@
 # (`catalog.board_models()`), so this file *is* who our models are measured against.
 #
 # Size class: 1–5B total parameters, the class of himalaya-gemma-4 (Gemma 4 E2B, 5.12B) and
-# glm-ocr-nepali (1.33B). `params_b` is the safetensors total on Hugging Face, embeddings
+# glm-ocr-nepali (1.33B); from 2026-11-22 down to 0.5B, for a sub-1B Nepali OCR reader in
+# development and its like-for-like comparison, PaddleOCR-VL (0.96B). `params_b` is the safetensors total on Hugging Face, embeddings
 # included — the same definition as catalog/models/himalaya.yaml, read on 2026-10-13. A
 # frontier model can still be run ad hoc (`openrouter:<vendor>/<model>`); it is stored, and
 # it is not ranked here.
@@ -89,3 +90,25 @@
   endpoint: openrouter:google/gemma-3-4b-it
   adapter: openai_compat
   params: {<<: *openrouter, model: google/gemma-3-4b-it}
+
+# --- Baidu: a document-OCR specialist just under 1B ------------------------------------
+# The like-for-like check for a sub-1B Nepali reader (added 2026-11-22). Asked in its own
+# trained instruction ("OCR:", from the model card), not the benchmark's long one: OCR
+# specialists ignore or mis-handle generic instructions. Run alone on whole pages, without
+# the PP-DocLayout stage of Baidu's PaddleOCR-VL pipeline, so the number is the model's,
+# not the pipeline's. Its card names Hindi (Devanagari) among 109 languages, not Nepali.
+# Serve: vllm serve PaddlePaddle/PaddleOCR-VL-1.6 --trust-remote-code --max-model-len 8192
+- id: paddleocr-vl-1.6
+  display_name: PaddleOCR-VL 1.6
+  org: Baidu
+  open_weights: true
+  params_b: 0.96  # PaddlePaddle/PaddleOCR-VL-1.6, 958,588,736
+  license: Apache-2.0
+  url: https://huggingface.co/PaddlePaddle/PaddleOCR-VL-1.6
+  endpoint: vllm:PaddlePaddle/PaddleOCR-VL-1.6
+  adapter: openai_compat
+  params:
+    <<: *vllm
+    model: PaddlePaddle/PaddleOCR-VL-1.6
+    prompt: "OCR:"
+    concurrency: 4

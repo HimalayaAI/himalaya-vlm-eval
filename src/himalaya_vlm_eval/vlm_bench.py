@@ -7,6 +7,8 @@ Three configs, each its own benchmark (catalog/benchmarks/nepalpixel_vlm_bench.y
                page n is `extra_pages[n - 2]`).
 - `ocr_layout` one row per page; transcribe it.
 - `abstain`    the field's value is painted out; the right answer is ANSWER NOT PRESENT.
+- `real_ocr`   real document photos and scans with human transcriptions (dataset revision
+               36c843ba onwards); transcribe the page.
 
 Scoring mirrors the dataset's own `score_vlm_bench.py` (pinned with the dataset revision)
 exactly, so a number here is the number that script would print:
@@ -18,6 +20,10 @@ exactly, so a number here is the number that script would print:
   the mean of per-page CERs, so a long page weighs what its length says;
 - `abstain`: abstention (the reply, uppercased, is exactly ANSWER NOT PRESENT) and leak (a
   non-empty reply within ANLS range of the erased value);
+- `real_ocr`: as the dataset card prescribes, because the transcriptions keep the page's
+  visual spacing and reading order is ambiguous on real pages: order-free word F1 (multiset
+  overlap of whitespace tokens after NFC; precision and recall beside it) as the headline,
+  and CER after NFC + whitespace collapsing, both micro-averaged over pages;
 - a missing or failed prediction scores as an empty reply, as the script treats a missing id.
 
 The scorer leaves layout (region IoU, role accuracy, reading order) to the evaluator, and so
@@ -34,7 +40,7 @@ from typing import Any
 from .types import Sample
 
 NOT_PRESENT = "ANSWER NOT PRESENT"
-VIEWS = ("kie", "ocr_layout", "abstain")
+VIEWS = ("kie", "ocr_layout", "abstain", "real_ocr")
 
 
 # --- scoring: score_vlm_bench.py, function for function ---------------------------------
@@ -73,6 +79,19 @@ def score_ocr(pred: str, refs: Sequence[str], target: Any) -> dict[str, float | 
     """Per page, the two counts the micro-average is built from (`RATIOS`)."""
     gold = norm(refs[0] if refs else "")
     return {"edits": float(levenshtein(norm(pred), gold)), "chars": float(len(gold))}
+
+
+def score_real(pred: str, refs: Sequence[str], target: Any) -> dict[str, float | None]:
+    """Per page, the counts behind the micro-averaged word P/R/F1 and CER (`RATIOS`)."""
+    from collections import Counter
+
+    gold = norm(refs[0] if refs else "")
+    guess = norm(pred)
+    pw, gw = Counter(guess.split()), Counter(gold.split())
+    tp, n_pred, n_gold = sum((pw & gw).values()), sum(pw.values()), sum(gw.values())
+    return {"edits": float(levenshtein(guess, gold)), "chars": float(len(gold)),
+            "w_tp": float(tp), "w_pred": float(n_pred), "w_gold": float(n_gold),
+            "w_tp2": float(2 * tp), "w_sum": float(n_pred + n_gold)}
 
 
 def score_abstain(pred: str, refs: Sequence[str], target: Any) -> dict[str, float | None]:
@@ -156,13 +175,15 @@ def load(spec: dict[str, Any], limit: int | None, seed: int
                     meta=meta | {"doc_id": row["id"], "field": qa.get("field"),
                                  "pages": qa.get("pages")},
                 ))
-        elif view == "ocr_layout":
+        elif view in ("ocr_layout", "real_ocr"):
             samples.append(Sample(
                 id=row["id"],
                 references=[row["text"]],
                 image=_Image(ds, pos),
                 meta=meta | {"doc_id": row.get("doc_id") or row["id"],
-                             "layout_graded": row.get("layout_graded")},
+                             "layout_graded": row.get("layout_graded")}
+                | ({"source": row.get("source"), "contributor": row.get("contributor")}
+                   if view == "real_ocr" else {}),
             ))
         else:
             samples.append(Sample(

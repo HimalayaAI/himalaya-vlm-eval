@@ -71,6 +71,27 @@ def test_page_cer_is_micro_averaged_over_pages():
     assert S.RATIOS["vlm_ocr"] == {"cer": ("edits", "chars")}
 
 
+def test_real_page_counts_order_free_words_and_whitespace_collapsed_cer():
+    gold = "  नेपाल   सरकार\n  गृह मन्त्रालय "          # visual spacing kept in the gold
+    # same words, other order: every word matches; CER still counts the reordering
+    r = V.score_real("गृह मन्त्रालय नेपाल सरकार", [gold], None)
+    assert (r["w_tp"], r["w_pred"], r["w_gold"]) == (4.0, 4.0, 4.0)
+    assert r["chars"] == len("नेपाल सरकार गृह मन्त्रालय") and r["edits"] > 0
+    # a repeated word counts once per occurrence in the gold (multiset overlap)
+    r = V.score_real("नेपाल नेपाल नेपाल", ["नेपाल सरकार"], None)
+    assert (r["w_tp"], r["w_pred"], r["w_gold"], r["w_tp2"], r["w_sum"]) == (1, 3, 2, 2, 5)
+    assert V.score_real("", ["नेपाल"], None)["w_tp2"] == 0.0
+
+
+def test_real_page_word_f1_is_micro_averaged():
+    a = V.score_real("क ख ग", ["क ख ग घ"], None)      # tp 3, pred 3, gold 4
+    b = V.score_real("x", ["y z"], None)              # tp 0, pred 1, gold 2
+    f1 = (a["w_tp2"] + b["w_tp2"]) / (a["w_sum"] + b["w_sum"])
+    assert f1 == pytest.approx(6 / 10)
+    assert S.RATIOS["vlm_real"]["word_f1"] == ("w_tp2", "w_sum")
+    assert S.RATIOS["vlm_real"]["cer"] == ("edits", "chars")
+
+
 def test_abstention_and_leak():
     erased = {"erased_value": "वडा नं. ७"}
     assert V.score_abstain("answer not present", [], erased) == {"abstention": 1.0, "leak": 0.0}
@@ -107,6 +128,14 @@ def test_three_benchmarks_on_existing_document_boards():
     assert b["nepalpixel-vlm-kie"].spec["prompt"] == b["nepalpixel-vlm-abstain"].spec["prompt"]
 
 
+def test_real_page_benchmark_pins_the_revision_that_added_it():
+    b = catalog.benchmarks()["nepalpixel-vlm-real-ocr"]
+    assert b.info.board == "document/nepali-page" and b.info.higher_is_better
+    assert b.spec["dataset"]["view"] == "real_ocr"
+    assert b.spec["dataset"]["revision"] == "36c843bac025aeae455a8e2e1b8e90dae699972d"
+    assert NativeBenchmark(b).metric_names == ["word_f1", "word_precision", "word_recall", "cer"]
+
+
 def test_nepali_ocr_is_the_first_vision_category():
     vision = catalog.layout().types[0]
     assert vision.id == "vision" and vision.categories[0].id == "nepali-ocr"
@@ -136,6 +165,12 @@ def fake_hub(monkeypatch):
              "text": "abcdefgh", "layout_graded": True, "image": page(40)},
             {"id": "p2", "doc_id": "doc-b", "category": "electoral", "doc_type": "voter_card",
              "text": "xy", "layout_graded": False, "image": page(50)},
+        ],
+        "real_ocr": [
+            {"id": "real_r1", "doc_id": "real_d1", "category": "licensing_permits",
+             "doc_type": "firm_registration", "text": "  नेपाल   सरकार\n  गृह मन्त्रालय ",
+             "layout_graded": False, "source": "real", "contributor": "proustpunk",
+             "image": page(70)},
         ],
         "abstain": [
             {"id": "doc-a_eb00", "positive_id": "doc-a", "category": "land_property",
@@ -192,3 +227,15 @@ def test_page_ocr_run_reports_micro_cer_with_breakdown(fake_hub, tmp_path):
     cat = r.breakdowns["category"]
     assert cat["land_property"]["cer"] == pytest.approx(0.5)
     assert cat["electoral"]["cer"] == pytest.approx(1.0)
+
+
+def test_real_page_run_reports_word_f1(fake_hub, tmp_path):
+    model = catalog.ModelEntry(ModelInfo(id="by-page", display_name="by-page"), "by_page",
+                               {"answers": {70: "गृह मन्त्रालय नेपाल"}})
+    run_dir = infer(model, catalog.resolve_benchmark("nepalpixel-vlm-real-ocr"), tmp_path / "r")
+    r = evaluate(run_dir)
+    # 3 of 3 predicted words in the 4-word gold: F1 = 2·3 / (3 + 4)
+    assert r.benchmark.primary_metric == "word_f1" and r.primary.value == pytest.approx(6 / 7)
+    assert r.metrics["word_precision"].value == pytest.approx(1.0)
+    assert r.metrics["word_recall"].value == pytest.approx(0.75)
+    assert fake_hub[-1][1:] == ("real_ocr", "test", "36c843bac025aeae455a8e2e1b8e90dae699972d")

@@ -156,6 +156,7 @@ folding; `src/himalaya_vlm_eval/vlm_bench.py`):
 | `nepalpixel-vlm-kie` | Document › Nepali Q&A | ANLS (τ = 0.5) per question | exact match |
 | `nepalpixel-vlm-ocr` | Document › Nepali Page | CER, micro-averaged over pages (Σ edits ÷ Σ chars) | — |
 | `nepalpixel-vlm-abstain` | Document › Nepali Q&A | abstention rate | leak rate |
+| `nepalpixel-vlm-real-ocr` | Document › Nepali Page | order-free word F1, micro over pages (91 **real** photos and scans, revision `36c843ba`) | word precision, recall; CER after whitespace collapsing |
 
 `--limit N` draws N rows of a config: N *documents* for `kie`, about 15 questions each. A
 question on a later sheet of a multi-page document is asked with that sheet (or sheets).
@@ -199,7 +200,7 @@ Presets live in `src/himalaya_vlm_eval/catalog/models/`:
 | File | Models | Reached through |
 |---|---|---|
 | `himalaya.yaml` | `glm-ocr-nepali` (1.33B), `himalaya-gemma-4-*` (Gemma 4 E2B, 5.12B), `glm-ocr` as the base control | Tarka |
-| `third_party.yaml` | the 1–5B comparison set: Gemma 4 E2B (our base, untuned), Qwen3.5 2B and 4B, Ministral 3 3B, Gemma 3 4B | vLLM we run (`base_url_env: VLLM_BASE_URL`), or OpenRouter |
+| `third_party.yaml` | the 0.5–5B comparison set: Gemma 4 E2B (our base, untuned), Qwen3.5 2B and 4B, Ministral 3 3B, Gemma 3 4B, PaddleOCR-VL 1.6 | vLLM we run (`base_url_env: VLLM_BASE_URL`), or OpenRouter |
 | `ocr_engines.yaml` | Tesseract, EasyOCR, PaddleOCR, Surya, TrOCR | in-process |
 
 A self-hosted entry names its server through the environment, so one entry runs against
@@ -220,6 +221,9 @@ Anything else, ad hoc (stored, never ranked):
 | `vllm:<model>` | any local OpenAI-compatible server at `VLLM_BASE_URL` (vLLM, SGLang, llama.cpp) |
 
 Override any adapter parameter: `--model-arg max_tokens=8192 --model-arg max_image_side=2048`.
+An OCR-specialised model can be asked in its own trained instruction instead of the
+benchmark's (`openai_compat` `prompt`, e.g. `--model-arg prompt="OCR:"`; transcription
+benchmarks only — it replaces a vqa sample's question too). It enters the run's config hash.
 A new kind of backend is a `Model` subclass registered with `@register_adapter("name")` or
 the `himalaya_vlm_eval.adapters` entry-point group.
 

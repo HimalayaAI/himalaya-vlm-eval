@@ -34,6 +34,18 @@ def test_request_shape_and_auth(mock_openai, monkeypatch):
     assert "sk-test" not in str(m.describe())
 
 
+def test_prompt_override_replaces_the_instruction(mock_openai, monkeypatch):
+    monkeypatch.setenv("TEST_KEY", "sk-test")
+    plain = _model(mock_openai)
+    m = _model(mock_openai, prompt="OCR:")
+    m.generate(IMG, PROMPT)
+    content = mock_openai.requests[-1][1]["messages"][1]["content"]
+    assert content[-1] == {"type": "text", "text": "OCR:"}
+    assert m.describe()["prompt"] == "OCR:"
+    # without an override the description is unchanged, so existing runs keep their hash
+    assert "prompt" not in plain.describe()
+
+
 def test_missing_key_is_fatal(mock_openai):
     m = _model(mock_openai)
     with pytest.raises(FatalModelError, match="TEST_KEY"):

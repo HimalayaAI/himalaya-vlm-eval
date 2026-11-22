@@ -652,6 +652,7 @@ SCORERS: dict[str, Scorer] = {
     "vlm_kie": V.score_kie,
     "vlm_ocr": V.score_ocr,
     "vlm_abstain": V.score_abstain,
+    "vlm_real": V.score_real,
 }
 
 METRICS: dict[str, list[str]] = {
@@ -667,6 +668,7 @@ METRICS: dict[str, list[str]] = {
     "vlm_kie": ["anls", "exact_match"],
     "vlm_ocr": ["cer"],
     "vlm_abstain": ["abstention", "leak"],
+    "vlm_real": ["word_f1", "word_precision", "word_recall", "cer"],
 }
 
 # Metrics that are a ratio of sums over samples, not a mean of per-sample values:
@@ -675,11 +677,14 @@ METRICS: dict[str, list[str]] = {
 # dataset's scorer defines it: Σ edits ÷ Σ reference characters.
 RATIOS: dict[str, dict[str, tuple[str, str]]] = {
     "vlm_ocr": {"cer": ("edits", "chars")},
+    # real_ocr: word F1 = 2·Σtp ÷ (Σpredicted + Σgold words), with P and R beside it.
+    "vlm_real": {"word_f1": ("w_tp2", "w_sum"), "word_precision": ("w_tp", "w_pred"),
+                 "word_recall": ("w_tp", "w_gold"), "cer": ("edits", "chars")},
 }
 
 # Scorers whose failed predictions are scored as an empty reply rather than a fixed worst
 # case, because that is what the benchmark's own scorer does with a missing id.
-EMPTY_ON_ERROR = frozenset({"vlm_kie", "vlm_ocr", "vlm_abstain"})
+EMPTY_ON_ERROR = frozenset({"vlm_kie", "vlm_ocr", "vlm_abstain", "vlm_real"})
 
 # Worst-case values for an errored sample, per scorer.
 WORST: dict[str, Score] = {

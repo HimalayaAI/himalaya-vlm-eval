@@ -66,6 +66,7 @@ class OpenAICompatModel(Model):
         image_detail: str | None = None,
         extra_body: dict[str, Any] | None = None,
         extra_headers: dict[str, str] | None = None,
+        prompt: str | None = None,
     ) -> None:
         self.model = model
         self.base_url = base_url.rstrip("/")
@@ -81,6 +82,11 @@ class OpenAICompatModel(Model):
         self.image_detail = image_detail
         self.extra_body = extra_body or {}
         self.extra_headers = extra_headers or {}
+        # An OCR-specialised model is trained on its own short instruction ("OCR:",
+        # "Text Recognition:") and may ignore or mis-handle a long generic one. `prompt`
+        # replaces the benchmark's instruction text for this model. Use it on transcription
+        # benchmarks only: it drops the question of a vqa sample.
+        self.prompt = prompt
         self._client: Any = None
         self._lock = threading.Lock()
 
@@ -95,6 +101,8 @@ class OpenAICompatModel(Model):
             "max_image_side": self.max_image_side,
             "image_detail": self.image_detail,
             "extra_body": self.extra_body,
+            # Only when set, so runs without an override keep their config hash.
+            **({"prompt": self.prompt} if self.prompt is not None else {}),
         }
 
     def _api_key(self) -> str | None:
@@ -140,7 +148,8 @@ class OpenAICompatModel(Model):
         messages: list[dict[str, Any]] = []
         if prompt.system:
             messages.append({"role": "system", "content": prompt.system})
-        parts.append({"type": "text", "text": prompt.text})
+        text = self.prompt if self.prompt is not None else prompt.text
+        parts.append({"type": "text", "text": text})
         messages.append({"role": "user", "content": parts})
         body: dict[str, Any] = {
             "model": self.model,

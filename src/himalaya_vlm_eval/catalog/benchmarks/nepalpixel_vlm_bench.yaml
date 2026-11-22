@@ -91,3 +91,40 @@
   dataset: {<<: *vlmbench, view: abstain}
   prompt: *ask
   breakdowns: [category]
+
+# Real pages: the dataset's `real_ocr` config, added in revision 36c843ba (the three configs
+# above stay pinned to 274aa278, whose data did not change). Photos and scans of real Nepali
+# documents, colour, mixed resolution (some phone photos are 480 px wide), with human
+# transcriptions contributed by proustpunk (proustpunk/real_docs, Apache-2.0). Pages about a
+# private person are held out of the release until redacted.
+- id: nepalpixel-vlm-real-ocr
+  engine: native
+  display_name: NepalPixel VLM Bench · Real Page OCR
+  category: document
+  board: document/nepali-page
+  language: ne
+  description: >-
+    Transcribe a real Nepali document page (91 photos and scans with human transcriptions).
+    The transcriptions keep the page's visual spacing, so, as the dataset card prescribes,
+    the headline is order-free word F1 (multiset overlap of whitespace tokens after NFC),
+    with CER after whitespace collapsing beside it; both micro-averaged over pages. Do not
+    compare these numbers with the synthetic Page OCR CER.
+  url: https://huggingface.co/datasets/himalaya-ai/nepalpixel-vlm-bench
+  primary_metric: word_f1
+  higher_is_better: true
+  scale_max: 1.0
+  full_cases: 91
+  version: "1"
+  task: ocr
+  scorer: vlm_real
+  dataset:
+    source: nepalpixel_vlm_bench
+    repo: himalaya-ai/nepalpixel-vlm-bench
+    revision: 36c843bac025aeae455a8e2e1b8e90dae699972d
+    split: test
+    view: real_ocr
+  prompt: >-
+    Transcribe all text on this document page exactly as written, in reading order,
+    preserving the original script, spelling, digits and punctuation. Output only the
+    transcription, with no commentary, translation or formatting.
+  breakdowns: [category]
